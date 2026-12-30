@@ -1,0 +1,946 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Leaf Cipher — Botanical Encoder & Decoder</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Organic Serif + Crisp UI + Monospace -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fraunces', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Smooth botanical theme transitions */
+    .theme-transition,
+    .theme-transition * {
+      transition: background-color 350ms ease, border-color 350ms ease, color 350ms ease, box-shadow 350ms ease, fill 350ms ease;
+    }
+
+    /* Subtle floating animation for decorative SVG leaves */
+    @keyframes floatLeaf {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-8px) rotate(3deg); }
+    }
+    .leaf-float {
+      animation: floatLeaf 7s ease-in-out infinite;
+    }
+    .leaf-float-slow {
+      animation: floatLeaf 10s ease-in-out infinite reverse;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
+
+    /* Mode-specific backgrounds & textures */
+    body.mode-encode {
+      background:
+        radial-gradient(circle at 12% 18%, rgba(22, 163, 74, 0.14), transparent 42%),
+        radial-gradient(circle at 88% 82%, rgba(21, 128, 61, 0.12), transparent 44%),
+        #f3faf5;
+    }
+    body.mode-decode {
+      background:
+        radial-gradient(circle at 12% 18%, rgba(220, 38, 38, 0.13), transparent 42%),
+        radial-gradient(circle at 88% 82%, rgba(185, 28, 28, 0.11), transparent 44%),
+        #fdf4f4;
+    }
+
+    /* Toggle switch styling */
+    .switch-track {
+      width: 48px;
+      height: 26px;
+      border-radius: 999px;
+      position: relative;
+      cursor: pointer;
+    }
+    .switch-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: #ffffff;
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
+      transition: transform 250ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .switch-checked .switch-thumb {
+      transform: translateX(22px);
+    }
+
+    /* Step reveal animation */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .step-card {
+      animation: fadeSlideUp 280ms ease forwards;
+    }
+  </style>
+</head>
+<body class="mode-encode theme-transition min-h-screen text-slate-800 font-sans antialiased overflow-x-hidden relative">
+
+  <!-- Decorative Background Leaf Motifs -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden z-0">
+    <svg id="bg-leaf-1" class="leaf-float absolute -top-10 -left-10 w-64 h-64 opacity-[0.09] fill-[#15803d]" viewBox="0 0 200 200" aria-hidden="true">
+      <path d="M100 10C55 30 20 80 35 145c35 15 90-5 125-55 20-28 22-60-60-80zm-8 148c-4-32 8-72 34-105-20 38-28 74-24 108l-10-3z"/>
+    </svg>
+    <svg id="bg-leaf-2" class="leaf-float-slow absolute bottom-0 -right-12 w-80 h-80 opacity-[0.08] fill-[#16a34a]" viewBox="0 0 200 200" aria-hidden="true">
+      <path d="M170 25C105 20 40 65 25 135c-4 20 2 35 20 40 65 10 120-45 135-115 4-18-2-32-10-35zM52 152c22-40 58-76 102-102-36 32-68 68-90 108l-12-6z"/>
+    </svg>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300">
+    <div class="px-4 py-2.5 rounded-full bg-slate-900 text-white text-sm font-medium shadow-xl flex items-center gap-2">
+      <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+      </svg>
+      <span id="toast-text">Copied to clipboard</span>
+    </div>
+  </div>
+
+  <!-- Main App Container -->
+  <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+
+    <!-- Header -->
+    <header class="text-center mb-8">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wide uppercase mb-3 border shadow-sm" id="header-badge"
+           style="background-color: #dcfce7; border-color: #bbf7d0; color: #15803d;">
+        <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+          <path d="M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8z"/>
+        </svg>
+        Split-Channel Botanical Cipher
+      </div>
+
+      <h1 class="font-display text-4xl sm:text-5xl font-bold tracking-tight text-slate-900 mb-2">
+        Leaf Cipher
+      </h1>
+      <p class="text-slate-600 max-w-2xl mx-auto text-sm sm:text-base">
+        An asymmetric-feel puzzle cipher powered by the <span class="font-semibold text-slate-800">BEANS</span> key, Proto-Sinaitic poetic roots, and Morse parity flips.
+        Post <span class="font-semibold">Step 6</span> to the world; send <span class="font-semibold">Step 4 Morse</span> to your friend.
+      </p>
+    </header>
+
+    <!-- Controls Bar: Mode Switcher + Show Steps Toggle + Dictionary Button -->
+    <div class="bg-white/90 backdrop-blur-md rounded-2xl p-3 sm:p-4 shadow-md border border-slate-200/80 mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+
+      <!-- Mode Tabs -->
+      <div class="inline-flex p-1 rounded-xl bg-slate-100 w-full sm:w-auto">
+        <button id="tab-encode" type="button"
+                class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold shadow-sm bg-[#15803d] text-white cursor-pointer">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+            <path d="M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8z"/>
+          </svg>
+          Encoder
+        </button>
+        <button id="tab-decode" type="button"
+                class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/>
+          </svg>
+          Decoder
+        </button>
+      </div>
+
+      <!-- Right Controls -->
+      <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-4 w-full sm:w-auto">
+        <!-- Show Steps Toggle -->
+        <button id="toggle-steps-btn" type="button" role="switch" aria-checked="true"
+                class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl hover:bg-slate-100 cursor-pointer">
+          <span class="text-sm font-medium text-slate-700">Show Steps</span>
+          <span id="steps-switch-track" class="switch-track switch-checked bg-[#16a34a]">
+            <span class="switch-thumb"></span>
+          </span>
+        </button>
+
+        <!-- Reference Table Button -->
+        <button id="open-dict-btn" type="button"
+                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 shadow-sm cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+          </svg>
+          Reference Table
+        </button>
+      </div>
+    </div>
+
+    <!-- Disclaimer Banner -->
+    <div id="disclaimer-banner" class="mb-6 rounded-2xl border p-3.5 sm:p-4 flex items-start gap-3 text-sm shadow-sm"
+         style="background-color: #dcfce7; border-color: #86efac; color: #14532d;">
+      <svg class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+      </svg>
+      <p>
+        <strong>How the split channel works:</strong>
+        <span class="underline decoration-dotted">Step 6</span> is the <strong>public decoy</strong> (non-reversible after Morse parity flips &amp; Atbash collapse).
+        <span class="underline decoration-dotted">Step 4 Unshifted Morse</span> is the <strong>private decryption payload</strong> you share with your recipient.
+      </p>
+    </div>
+
+    <!-- ==================== ENCODER PANEL (GREEN) ==================== -->
+    <section id="panel-encode" class="space-y-6">
+      <div class="bg-white/95 rounded-2xl shadow-md border border-emerald-200 overflow-hidden">
+        <div class="px-5 py-4 bg-gradient-to-r from-[#15803d] to-[#16a34a] text-white flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display text-xl font-bold">Green Encoder</h2>
+            <p class="text-emerald-100 text-xs sm:text-sm">6-Step Leaf Cipher Encryption • Repeating key: BEANS (2, 5, 1, 14, 19)</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="sample-encode-btn" type="button"
+                    class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold border border-white/25 cursor-pointer">
+              Try Sample
+            </button>
+            <button id="clear-encode-btn" type="button"
+                    class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-medium cursor-pointer">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <div>
+            <label for="encode-input" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              Plaintext Message
+            </label>
+            <textarea id="encode-input" rows="3"
+                      placeholder="Type a secret sentence (e.g., THE LEAF or SECRET GARDEN)..."
+                      class="w-full rounded-xl border border-emerald-200 focus:border-[#16a34a] focus:ring-2 focus:ring-emerald-200 outline-none p-3.5 text-slate-800 bg-emerald-50/30 font-sans resize-y"></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Step 4: PRIVATE KEY (Unshifted Morse) -->
+            <div class="rounded-xl border-2 border-emerald-300 bg-[#dcfce7]/45 p-4 flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <div>
+                  <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#15803d] text-white">Private Key</span>
+                  <h3 class="text-sm font-bold text-slate-900 mt-1">Step 4: Unshifted Morse</h3>
+                </div>
+                <button id="copy-morse-btn" type="button"
+                        class="px-3 py-1.5 rounded-lg bg-[#15803d] hover:bg-[#166534] text-white text-xs font-semibold shadow-sm cursor-pointer">
+                  Copy Morse
+                </button>
+              </div>
+              <p class="text-[11px] text-emerald-900/80 mb-2">Recipient's Decryption Starting Point (Private)</p>
+              <div id="output-step4"
+                   class="font-mono text-xs bg-white/90 border border-emerald-200 rounded-lg p-3 min-h-[84px] max-h-40 overflow-auto break-words text-slate-800 flex-1">
+                <span class="text-slate-400 italic">Your unshifted Morse code will appear here...</span>
+              </div>
+              <button id="send-to-decoder-btn" type="button"
+                      class="mt-3 w-full py-2 px-3 rounded-lg border border-[#b91c1c]/30 bg-white hover:bg-[#fee2e2] text-[#b91c1c] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+                <span>Send Step 4 Morse to Red Decoder</span>
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                </svg>
+              </button>
+            </div>
+
+            <!-- Step 6: PUBLIC OUTPUT (Collapsed Ciphertext) -->
+            <div class="rounded-xl border-2 border-slate-200 bg-slate-50/80 p-4 flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <div>
+                  <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-700 text-white">Public Decoy</span>
+                  <h3 class="text-sm font-bold text-slate-900 mt-1">Step 6: Public Collapsed Ciphertext</h3>
+                </div>
+                <button id="copy-public-btn" type="button"
+                        class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold shadow-sm cursor-pointer">
+                  Copy Public
+                </button>
+              </div>
+              <p class="text-[11px] text-slate-600 mb-2">Safe to show the world (Morse parity flip + Atbash collapse)</p>
+              <div id="output-step6"
+                   class="font-mono text-sm font-semibold tracking-wide bg-white border border-slate-200 rounded-lg p-3 min-h-[84px] max-h-40 overflow-auto break-words text-slate-900 flex-1">
+                <span class="text-slate-400 italic font-normal text-xs">Your public collapsed ciphertext will appear here...</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Encoder Step-by-Step Breakdown -->
+      <div id="encode-steps-container" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== DECODER PANEL (RED) ==================== -->
+    <section id="panel-decode" class="space-y-6 hidden">
+      <div class="bg-white/95 rounded-2xl shadow-md border border-red-200 overflow-hidden">
+        <div class="px-5 py-4 bg-gradient-to-r from-[#b91c1c] to-[#dc2626] text-white flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display text-xl font-bold">Red Decoder</h2>
+            <p class="text-red-100 text-xs sm:text-sm">4-Step Leaf Cipher Decryption • Paste Step 4 Unshifted Morse</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="sample-decode-btn" type="button"
+                    class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold border border-white/25 cursor-pointer">
+              Load Sample Morse
+            </button>
+            <button id="clear-decode-btn" type="button"
+                    class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-medium cursor-pointer">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <div>
+            <label for="decode-input" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              Unshifted Step 4 Morse Code (Private Payload)
+            </label>
+            <textarea id="decode-input" rows="4"
+                      placeholder="Paste unshifted Morse code from Step 4 (e.g., [.- ..--- -----] / ...)..."
+                      class="w-full rounded-xl border border-red-200 focus:border-[#dc2626] focus:ring-2 focus:ring-red-200 outline-none p-3.5 text-slate-800 bg-red-50/30 font-mono text-xs sm:text-sm resize-y"></textarea>
+          </div>
+
+          <!-- Final Plaintext Output -->
+          <div class="rounded-xl border-2 border-red-300 bg-[#fee2e2]/45 p-4">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div>
+                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#b91c1c] text-white">Revealed Secret</span>
+                <h3 class="text-sm font-bold text-slate-900 mt-1">Step 4: Decrypted Plaintext</h3>
+              </div>
+              <button id="copy-decoded-btn" type="button"
+                      class="px-3 py-1.5 rounded-lg bg-[#b91c1c] hover:bg-[#991b1b] text-white text-xs font-semibold shadow-sm cursor-pointer">
+                Copy Plaintext
+              </button>
+            </div>
+            <div id="output-decoded"
+                 class="font-display text-2xl sm:text-3xl font-bold tracking-wide bg-white/95 border border-red-200 rounded-lg p-4 min-h-[72px] text-slate-900 break-words">
+              <span class="text-slate-400 italic font-sans font-normal text-sm">Decrypted message will appear here...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Decoder Step-by-Step Breakdown -->
+      <div id="decode-steps-container" class="space-y-3"></div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="mt-10 text-center text-xs text-slate-500">
+      Leaf Cipher Rulebook • Proto-Sinaitic Poetic Dictionary (A–Z) • BEANS Key <span class="font-mono">[2, 5, 1, 14, 19]</span>
+    </footer>
+  </div>
+
+  <!-- ==================== REFERENCE TABLE MODAL ==================== -->
+  <div id="dict-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="font-display text-xl font-bold text-slate-900">Proto-Sinaitic Poetic Reference Table</h3>
+          <p class="text-xs text-slate-600">Official 26-letter poetic roots used in Leaf Cipher Step 3 (Encrypt) &amp; Step 2 (Decrypt)</p>
+        </div>
+        <button id="close-dict-btn" type="button" class="p-2 rounded-lg hover:bg-slate-200 text-slate-600 cursor-pointer" aria-label="Close modal">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto">
+        <div id="dict-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // LEAF CIPHER — CORE CONSTANTS & DICTIONARIES
+    // =========================================================================
+    const BEANS_KEY = [2, 5, 1, 14, 19]; // B=2, E=5, A=1, N=14, S=19
+    const BEANS_LETTERS = ['B', 'E', 'A', 'N', 'S'];
+
+    const POETIC_TABLE = {
+      A: "Horned leader",
+      B: "House",
+      C: "Curved boomerang",
+      D: "Door",
+      E: "Raised arms",
+      F: "Iron hook",
+      G: "Throw-stick",
+      H: "Woven fence",
+      I: "Tall stalk",
+      J: "Latecomer twin",
+      K: "Open palm",
+      L: "Shepherd's staff",
+      M: "Rippling water",
+      N: "Coiled serpent",
+      O: "Watchful eye",
+      P: "Mouth",
+      Q: "Monkey",
+      R: "Crowned head",
+      S: "Sharp tooth",
+      T: "Mark",
+      U: "Tent peg",
+      V: "Driven nail",
+      W: "Hooked mace",
+      X: "Crossed bones",
+      Y: "Forked branch",
+      Z: "Bronze blade",
+    };
+
+    // Reverse lookup: normalized poetic meaning -> letter
+    const REVERSE_POETIC = {};
+    for (const [letter, meaning] of Object.entries(POETIC_TABLE)) {
+      REVERSE_POETIC[meaning.toLowerCase()] = letter;
+    }
+
+    // Standard International Morse Code (A-Z, 0-9, plus apostrophe for "Shepherd's")
+    const MORSE_MAP = {
+      A: ".-",    B: "-...",  C: "-.-.",  D: "-..",   E: ".",
+      F: "..-.",  G: "--.",   H: "....",  I: "..",    J: ".---",
+      K: "-.-",   L: ".-..",  M: "--",    N: "-.",    O: "---",
+      P: ".--.",  Q: "--.-",  R: ".-.",   S: "...",   T: "-",
+      U: "..-",   V: "...-",  W: ".--",   X: "-..-",  Y: "-.--",
+      Z: "--..",
+      0: "-----", 1: ".----", 2: "..---", 3: "...--", 4: "....-",
+      5: ".....", 6: "-....", 7: "--...", 8: "---..", 9: "----.",
+      "-": "-....-",
+      "'": ".----."
+    };
+
+    // Reverse Morse lookup (all entries)
+    const REVERSE_MORSE = {};
+    for (const [ch, code] of Object.entries(MORSE_MAP)) {
+      REVERSE_MORSE[code] = ch;
+    }
+
+    // Reverse Morse lookup strictly for single English letters A-Z (used in Step 6)
+    const REVERSE_MORSE_LETTERS = {};
+    for (let i = 65; i <= 90; i++) {
+      const ch = String.fromCharCode(i);
+      REVERSE_MORSE_LETTERS[MORSE_MAP[ch]] = ch;
+    }
+
+    // Atbash mirror: A<->Z, B<->Y, ...
+    function atbash(ch) {
+      const code = ch.toUpperCase().charCodeAt(0);
+      if (code >= 65 && code <= 90) {
+        return String.fromCharCode(155 - code); // 65 + 90 = 155
+      }
+      return ch;
+    }
+
+    // Flip Morse dots and dashes
+    function flipMorse(morse) {
+      return morse
+        .split('')
+        .map(c => (c === '.' ? '-' : c === '-' ? '.' : c))
+        .join('');
+    }
+
+    // Convert a plain text string (e.g. "Horned leader") to lossless Morse
+    // Words separated by "  " (double space), characters by " " (single space)
+    function textToMorse(text) {
+      return text
+        .toUpperCase()
+        .split(' ')
+        .map(word =>
+          word
+            .split('')
+            .map(ch => MORSE_MAP[ch] || ch)
+            .join(' ')
+        )
+        .join('  ');
+    }
+
+    // Convert lossless Morse back to text
+    function morseToText(morseStr) {
+      return morseStr
+        .trim()
+        .split(/\s{2,}/) // double space separates words inside a meaning
+        .map(mWord =>
+          mWord
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean)
+            .map(token => REVERSE_MORSE[token] || token)
+            .join('')
+        )
+        .join(' ');
+    }
+
+    // =========================================================================
+    // ENCRYPTION ENGINE (6 STEPS)
+    // =========================================================================
+    function encryptLeafCipher(rawInput) {
+      // Extract clean alphabetic words
+      const words = rawInput
+        .toUpperCase()
+        .replace(/[^A-Z\s]/g, '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+
+      if (words.length === 0) return null;
+
+      const step1Words = [];
+      const step2Words = [];
+      const step3Words = [];
+      const step4Words = [];
+      const step5Words = [];
+      const step6Words = [];
+
+      for (const word of words) {
+        const s1 = [];
+        const s2 = [];
+        const s3 = [];
+        const s4 = [];
+        const s5 = [];
+        const s6 = [];
+
+        for (let i = 0; i < word.length; i++) {
+          const ch = word[i];
+          const num = ch.charCodeAt(0) - 64; // A=1..Z=26
+          const keyIdx = i % BEANS_KEY.length;
+          const keyVal = BEANS_KEY[keyIdx];
+          const keyLet = BEANS_LETTERS[keyIdx];
+          const isOdd = keyVal % 2 === 1;
+
+          // Step 1: Alphanumeric Conversion
+          s1.push(num);
+
+          // Step 2: BEANS Subtraction
+          const diff = num - keyVal;
+          let step2Token;
+          let isBracket = false;
+          let poeticOrBracket;
+          let unshiftedMorseToken;
+          let flippedMorseToken;
+          let collapsedChar;
+
+          if (diff <= 0) {
+            isBracket = true;
+            step2Token = `[A${num}]`;
+            poeticOrBracket = step2Token;
+            // Step 4: [A5] -> [.- .....]
+            unshiftedMorseToken = `[${textToMorse(`A${num}`)}]`;
+            // Step 5: Parity flip dots/dashes inside bracket if key is odd
+            const innerMorse = textToMorse(`A${num}`);
+            flippedMorseToken = isOdd ? `[${flipMorse(innerMorse)}]` : `[${innerMorse}]`;
+            // Step 6: Brackets are invalid single-letter Morse -> mirror 'A' or keep Atbash marker
+            collapsedChar = `[${atbash('A')}${num}]`;
+          } else {
+            const shiftedLetter = String.fromCharCode(64 + diff);
+            step2Token = shiftedLetter;
+            // Step 3: Poetic Hieroglyphic Roots
+            poeticOrBracket = POETIC_TABLE[shiftedLetter];
+            // Step 4: Morse Code Translation
+            unshiftedMorseToken = textToMorse(poeticOrBracket);
+            // Step 5: BEANS Parity Flip (odd key = flip . and -)
+            flippedMorseToken = isOdd ? flipMorse(unshiftedMorseToken) : unshiftedMorseToken;
+            // Step 6: Hybrid Morse & Atbash Collapse
+            if (REVERSE_MORSE_LETTERS[flippedMorseToken]) {
+              collapsedChar = REVERSE_MORSE_LETTERS[flippedMorseToken];
+            } else {
+              // Invalid single-letter Morse -> fall back to original unflipped Step 2 letter mirrored via Atbash
+              collapsedChar = atbash(shiftedLetter);
+            }
+          }
+
+          s2.push({ ch, num, keyLet, keyVal, diff, token: step2Token, isBracket });
+          s3.push(poeticOrBracket);
+          s4.push(unshiftedMorseToken);
+          s5.push({ keyLet, keyVal, isOdd, morse: flippedMorseToken });
+          s6.push(collapsedChar);
+        }
+
+        step1Words.push(s1.join(' '));
+        step2Words.push(s2.map(x => x.token).join(' '));
+        step3Words.push(s3.join(' / '));
+        step4Words.push(s4.join(' / '));
+        step5Words.push(s5.map(x => x.morse).join(' / '));
+        step6Words.push(s6.join(''));
+      }
+
+      return {
+        words,
+        step1: step1Words.join('  ///  '),
+        step2: step2Words.join('  ///  '),
+        step3: step3Words.join(' /// '),
+        step4: step4Words.join(' /// '),
+        step5: step5Words.join(' /// '),
+        step6: step6Words.join(' '),
+      };
+    }
+
+    // =========================================================================
+    // DECRYPTION ENGINE (4 STEPS)
+    // =========================================================================
+    function decryptLeafCipher(rawMorse) {
+      const cleaned = rawMorse.trim();
+      if (!cleaned) return null;
+
+      // Split words by "///"
+      const morseWords = cleaned.split(/\s*\/\/\/\s*/).filter(Boolean);
+
+      const step1Words = [];
+      const step2Words = [];
+      const step3Words = [];
+      const step4Words = [];
+
+      for (const mWord of morseWords) {
+        // Split individual letter blocks by "/"
+        const blocks = mWord.split(/\s*\/\s*/).filter(Boolean);
+
+        const s1Tokens = [];
+        const s2Tokens = [];
+        const s3Nums = [];
+        const s4Chars = [];
+
+        for (let i = 0; i < blocks.length; i++) {
+          const block = blocks[i].trim();
+          const keyIdx = i % BEANS_KEY.length;
+          const keyVal = BEANS_KEY[keyIdx];
+
+          let decodedText;
+          let isBracket = false;
+
+          // Check for bracketed [A#] Morse block
+          if (block.startsWith('[') && block.endsWith(']')) {
+            const inner = block.slice(1, -1).trim();
+            const innerText = morseToText(inner).replace(/\s+/g, '');
+            decodedText = `[${innerText}]`;
+            isBracket = true;
+          } else {
+            decodedText = morseToText(block);
+          }
+
+          s1Tokens.push(decodedText);
+
+          // Step 2: Poetic Hieroglyphics to Letters
+          const bracketMatch = decodedText.match(/^\[A(\d+)\]$/i);
+          if (bracketMatch) {
+            const originalNum = parseInt(bracketMatch[1], 10);
+            s2Tokens.push(`[A${originalNum}]`);
+            // Step 3: Skip BEANS math, keep number next to A
+            s3Nums.push(originalNum);
+            // Step 4: Number to plaintext
+            s4Chars.push(
+              originalNum >= 1 && originalNum <= 26
+                ? String.fromCharCode(64 + originalNum)
+                : '?'
+            );
+          } else {
+            const matchedLetter = REVERSE_POETIC[decodedText.trim().toLowerCase()];
+            if (matchedLetter) {
+              s2Tokens.push(matchedLetter);
+              // Step 3: Add BEANS key
+              const added = matchedLetter.charCodeAt(0) - 64 + keyVal;
+              s3Nums.push(added);
+              // Step 4: Number to plaintext
+              s4Chars.push(
+                added >= 1 && added <= 26
+                  ? String.fromCharCode(64 + added)
+                  : '?'
+              );
+            } else {
+              s2Tokens.push(`?(${decodedText})`);
+              s3Nums.push('?');
+              s4Chars.push('?');
+            }
+          }
+        }
+
+        step1Words.push(s1Tokens.join(' / '));
+        step2Words.push(s2Tokens.join(' '));
+        step3Words.push(s3Nums.join(' '));
+        step4Words.push(s4Chars.join(''));
+      }
+
+      return {
+        step1: step1Words.join(' /// '),
+        step2: step2Words.join(' /// '),
+        step3: step3Words.join(' /// '),
+        step4: step4Words.join(' '),
+      };
+    }
+
+    // =========================================================================
+    // UI STATE & DOM REFERENCES
+    // =========================================================================
+    let currentMode = 'encode'; // 'encode' | 'decode'
+    let showSteps = true;
+    let lastStep4Morse = '';
+    let lastStep6Public = '';
+    let lastDecoded = '';
+
+    const body = document.body;
+    const tabEncode = document.getElementById('tab-encode');
+    const tabDecode = document.getElementById('tab-decode');
+    const panelEncode = document.getElementById('panel-encode');
+    const panelDecode = document.getElementById('panel-decode');
+    const headerBadge = document.getElementById('header-badge');
+    const disclaimerBanner = document.getElementById('disclaimer-banner');
+    const bgLeaf1 = document.getElementById('bg-leaf-1');
+    const bgLeaf2 = document.getElementById('bg-leaf-2');
+
+    const toggleStepsBtn = document.getElementById('toggle-steps-btn');
+    const stepsSwitchTrack = document.getElementById('steps-switch-track');
+    const encodeStepsContainer = document.getElementById('encode-steps-container');
+    const decodeStepsContainer = document.getElementById('decode-steps-container');
+
+    const encodeInput = document.getElementById('encode-input');
+    const outputStep4 = document.getElementById('output-step4');
+    const outputStep6 = document.getElementById('output-step6');
+    const decodeInput = document.getElementById('decode-input');
+    const outputDecoded = document.getElementById('output-decoded');
+
+    // Clipboard helper using document.execCommand('copy') for iframe compatibility
+    function copyToClipboard(text, message) {
+      if (!text) {
+        showToast('Nothing to copy yet!');
+        return;
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(message || 'Copied to clipboard');
+      } catch (e) {
+        showToast('Copy failed — please select manually');
+      }
+      document.body.removeChild(ta);
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-3');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-3');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderStepCard(number, title, subtitle, content, accent) {
+      const isGreen = accent === 'green';
+      const badgeClass = isGreen ? 'bg-[#dcfce7] text-[#15803d] border-emerald-200' : 'bg-[#fee2e2] text-[#b91c1c] border-red-200';
+      const borderClass = isGreen ? 'border-emerald-200/80' : 'border-red-200/80';
+      return `
+        <div class="step-card bg-white/95 rounded-xl border ${borderClass} p-4 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2.5">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeClass}">Step ${number}</span>
+              <h4 class="font-semibold text-sm text-slate-900">${escapeHtml(title)}</h4>
+            </div>
+            <span class="text-[11px] text-slate-500">${escapeHtml(subtitle)}</span>
+          </div>
+          <div class="font-mono text-xs bg-slate-50 border border-slate-200/80 rounded-lg p-3 overflow-x-auto break-words text-slate-800">
+            ${escapeHtml(content)}
+          </div>
+        </div>
+      `;
+    }
+
+    function updateEncoder() {
+      const res = encryptLeafCipher(encodeInput.value);
+      if (!res) {
+        lastStep4Morse = '';
+        lastStep6Public = '';
+        outputStep4.innerHTML = '<span class="text-slate-400 italic">Your unshifted Morse code will appear here...</span>';
+        outputStep6.innerHTML = '<span class="text-slate-400 italic font-normal text-xs">Your public collapsed ciphertext will appear here...</span>';
+        encodeStepsContainer.innerHTML = '';
+        return;
+      }
+
+      lastStep4Morse = res.step4;
+      lastStep6Public = res.step6;
+      outputStep4.textContent = res.step4;
+      outputStep6.textContent = res.step6;
+
+      if (showSteps) {
+        encodeStepsContainer.innerHTML = [
+          renderStepCard(1, 'Alphanumeric Conversion', 'A=1 through Z=26', res.step1, 'green'),
+          renderStepCard(2, 'BEANS Subtraction', 'Subtract (2, 5, 1, 14, 19), reset per word; ≤0 becomes [A#]', res.step2, 'green'),
+          renderStepCard(3, 'Poetic Hieroglyphic Roots', 'Proto-Sinaitic dictionary separated by / and ///', res.step3, 'green'),
+          renderStepCard(4, 'Morse Code Translation (Private Key)', 'Unshifted Morse — recipient decryption starting point', res.step4, 'green'),
+          renderStepCard(5, 'BEANS Parity Flip', 'Odd key (E=5, A=1, S=19) flips dots & dashes', res.step5, 'green'),
+          renderStepCard(6, 'Hybrid Morse & Atbash Collapse (Public Output)', 'Valid letter Morse → letter; invalid → Atbash mirror', res.step6, 'green'),
+        ].join('');
+      } else {
+        encodeStepsContainer.innerHTML = '';
+      }
+    }
+
+    function updateDecoder() {
+      const res = decryptLeafCipher(decodeInput.value);
+      if (!res) {
+        lastDecoded = '';
+        outputDecoded.innerHTML = '<span class="text-slate-400 italic font-sans font-normal text-sm">Decrypted message will appear here...</span>';
+        decodeStepsContainer.innerHTML = '';
+        return;
+      }
+
+      lastDecoded = res.step4;
+      outputDecoded.textContent = res.step4;
+
+      if (showSteps) {
+        decodeStepsContainer.innerHTML = [
+          renderStepCard(1, 'Unshifted Morse to Text', 'Translate Step 4 Morse back to poetic roots & [A#]', res.step1, 'red'),
+          renderStepCard(2, 'Poetic Hieroglyphics to Letters', 'Match meanings back to A–Z using Reference Table', res.step2, 'red'),
+          renderStepCard(3, 'BEANS Key Addition', 'Add (2, 5, 1, 14, 19); skip math on [A#] brackets', res.step3, 'red'),
+          renderStepCard(4, 'Numbers to Plaintext', 'Convert 1–26 back to English letters', res.step4, 'red'),
+        ].join('');
+      } else {
+        decodeStepsContainer.innerHTML = '';
+      }
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      const isEncode = mode === 'encode';
+
+      body.classList.toggle('mode-encode', isEncode);
+      body.classList.toggle('mode-decode', !isEncode);
+
+      panelEncode.classList.toggle('hidden', !isEncode);
+      panelDecode.classList.toggle('hidden', isEncode);
+
+      if (isEncode) {
+        tabEncode.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold shadow-sm bg-[#15803d] text-white cursor-pointer';
+        tabDecode.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 cursor-pointer';
+        headerBadge.style.cssText = 'background-color: #dcfce7; border-color: #bbf7d0; color: #15803d;';
+        disclaimerBanner.style.cssText = 'background-color: #dcfce7; border-color: #86efac; color: #14532d;';
+        bgLeaf1.style.fill = '#15803d';
+        bgLeaf2.style.fill = '#16a34a';
+        stepsSwitchTrack.style.backgroundColor = showSteps ? '#16a34a' : '#cbd5e1';
+      } else {
+        tabDecode.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold shadow-sm bg-[#b91c1c] text-white cursor-pointer';
+        tabEncode.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 cursor-pointer';
+        headerBadge.style.cssText = 'background-color: #fee2e2; border-color: #fecaca; color: #b91c1c;';
+        disclaimerBanner.style.cssText = 'background-color: #fee2e2; border-color: #fca5a5; color: #7f1d1d;';
+        bgLeaf1.style.fill = '#b91c1c';
+        bgLeaf2.style.fill = '#dc2626';
+        stepsSwitchTrack.style.backgroundColor = showSteps ? '#dc2626' : '#cbd5e1';
+      }
+    }
+
+    // Populate Reference Table Modal
+    const dictGrid = document.getElementById('dict-grid');
+    dictGrid.innerHTML = Object.entries(POETIC_TABLE)
+      .map(([letter, meaning]) => `
+        <div class="flex items-center justify-between px-3.5 py-2 rounded-xl border border-slate-200/80 bg-slate-50/70">
+          <div class="flex items-center gap-3">
+            <span class="w-7 h-7 rounded-lg bg-slate-900 text-white font-display font-bold text-sm flex items-center justify-center">${letter}</span>
+            <span class="text-sm font-medium text-slate-800">${meaning}</span>
+          </div>
+          <span class="font-mono text-[11px] text-slate-400">${letter.charCodeAt(0) - 64}</span>
+        </div>
+      `)
+      .join('');
+
+    // Event Listeners
+    tabEncode.addEventListener('click', () => setMode('encode'));
+    tabDecode.addEventListener('click', () => setMode('decode'));
+
+    toggleStepsBtn.addEventListener('click', () => {
+      showSteps = !showSteps;
+      toggleStepsBtn.setAttribute('aria-checked', String(showSteps));
+      stepsSwitchTrack.classList.toggle('switch-checked', showSteps);
+      stepsSwitchTrack.style.backgroundColor = showSteps
+        ? (currentMode === 'encode' ? '#16a34a' : '#dc2626')
+        : '#cbd5e1';
+      updateEncoder();
+      updateDecoder();
+    });
+
+    encodeInput.addEventListener('input', updateEncoder);
+    decodeInput.addEventListener('input', updateDecoder);
+
+    document.getElementById('sample-encode-btn').addEventListener('click', () => {
+      encodeInput.value = 'THE LEAF';
+      updateEncoder();
+    });
+    document.getElementById('clear-encode-btn').addEventListener('click', () => {
+      encodeInput.value = '';
+      updateEncoder();
+    });
+
+    document.getElementById('sample-decode-btn').addEventListener('click', () => {
+      const sample = encryptLeafCipher('THE LEAF');
+      decodeInput.value = sample.step4;
+      updateDecoder();
+    });
+    document.getElementById('clear-decode-btn').addEventListener('click', () => {
+      decodeInput.value = '';
+      updateDecoder();
+    });
+
+    document.getElementById('copy-morse-btn').addEventListener('click', () =>
+      copyToClipboard(lastStep4Morse, 'Copied Step 4 Unshifted Morse!')
+    );
+    document.getElementById('copy-public-btn').addEventListener('click', () =>
+      copyToClipboard(lastStep6Public, 'Copied Step 6 Public Ciphertext!')
+    );
+    document.getElementById('copy-decoded-btn').addEventListener('click', () =>
+      copyToClipboard(lastDecoded, 'Copied Decrypted Plaintext!')
+    );
+
+    document.getElementById('send-to-decoder-btn').addEventListener('click', () => {
+      if (!lastStep4Morse) {
+        showToast('Encode a message first!');
+        return;
+      }
+      decodeInput.value = lastStep4Morse;
+      setMode('decode');
+      updateDecoder();
+      showToast('Step 4 Morse sent to Red Decoder!');
+    });
+
+    // Modal controls
+    const dictModal = document.getElementById('dict-modal');
+    document.getElementById('open-dict-btn').addEventListener('click', () => {
+      dictModal.classList.remove('hidden');
+      dictModal.classList.add('flex');
+    });
+    document.getElementById('close-dict-btn').addEventListener('click', () => {
+      dictModal.classList.add('hidden');
+      dictModal.classList.remove('flex');
+    });
+    dictModal.addEventListener('click', (e) => {
+      if (e.target === dictModal) {
+        dictModal.classList.add('hidden');
+        dictModal.classList.remove('flex');
+      }
+    });
+
+    // Initialize with a friendly sample so the user immediately sees the Leaf Cipher in action
+    encodeInput.value = 'THE LEAF';
+    updateEncoder();
+  </script>
+</body>
+</html>
+```
